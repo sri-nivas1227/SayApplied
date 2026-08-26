@@ -24,7 +24,7 @@
 	onMount(load);
 </script>
 
-<main class="mx-auto max-w-2xl p-6">
+<main class="mx-auto max-w-4xl p-6">
 	<h1 class="text-2xl font-semibold">Jobs</h1>
 
 	<div class="mt-4 flex items-end gap-3">
@@ -51,32 +51,37 @@
 		<p class="mt-4 text-sm text-red-600">{error}</p>
 	{:else if loading}
 		<p class="mt-4 text-sm text-gray-500">Loading...</p>
-	{:else if jobs.length === 0}
-		<p class="mt-4 text-sm text-gray-500">
-			No jobs logged yet. <a href={resolve('/')} class="underline">Log one</a>
-		</p>
 	{:else}
-		<table class="mt-4 w-full border-collapse text-left text-sm">
-			<thead>
-				<tr class="border-b border-gray-300">
-					<th class="py-2">Date</th>
-					<th class="py-2">Company</th>
-					<th class="py-2">Role</th>
-					<th class="py-2">Status</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each jobs as job (job.id)}
-					<tr class="border-b border-gray-100">
-						<td class="py-2">{job.date_applied}</td>
-						<td class="py-2">{job.company}</td>
-						<td class="py-2">{job.role}</td>
-						<td class="py-2">{job.status}</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	{/if}
+		<div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+			<a
+				href={resolve('/')}
+				class="flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 p-4 text-gray-500 hover:border-gray-400 hover:text-gray-700"
+			>
+				<span
+					class="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-xl leading-none"
+				>
+					+
+				</span>
+				<span class="text-sm font-medium">Add Application</span>
+			</a>
 
-	<p class="mt-6 text-sm"><a href={resolve('/')} class="underline">Log another</a></p>
+			{#each jobs as job (job.id)}
+				<div class="min-h-[9rem] rounded-lg border border-gray-200 p-4 shadow-sm">
+					<h2 class="text-center text-lg font-semibold">{job.company}</h2>
+
+					<p class="mt-3 text-xs text-gray-500">Role</p>
+					<p class="text-sm">{job.role}</p>
+
+					<p class="mt-3 text-xs text-gray-500">Date Applied</p>
+					<p class="text-sm">{job.date_applied}</p>
+
+					<span
+						class="mt-3 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
+					>
+						{job.status}
+					</span>
+				</div>
+			{/each}
+		</div>
+	{/if}
 </main>

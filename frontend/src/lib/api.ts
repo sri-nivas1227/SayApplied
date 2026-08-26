@@ -13,6 +13,18 @@ export type Job = ExtractResult & {
 	notes: string | null;
 };
 
+export async function transcribeAudio(blob: Blob): Promise<string> {
+	const form = new FormData();
+	form.append('file', blob, 'recording.webm');
+	const res = await fetch(`${API_BASE}/transcribe`, {
+		method: 'POST',
+		body: form
+	});
+	if (!res.ok) throw new Error(`transcribe failed: ${res.status}`);
+	const data = await res.json();
+	return data.text;
+}
+
 export async function extractJobFields(text: string): Promise<ExtractResult> {
 	const res = await fetch(`${API_BASE}/extract`, {
 		method: 'POST',

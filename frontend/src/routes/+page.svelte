@@ -1,25 +1,55 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { extractJobFields, createJob } from '$lib/api';
+	import { transcribeAudio, extractJobFields, createJob } from '$lib/api';
 
-	let text = $state('');
+	type RecordingState = 'idle' | 'recording' | 'transcribing' | 'parsing';
+
+	let recordingState = $state<RecordingState>('idle');
 	let draft = $state<{
 		company: string;
 		role: string;
 		date_applied: string;
 		status: string;
 	} | null>(null);
-	let parsing = $state(false);
 	let saving = $state(false);
 	let error = $state('');
 	let saved = $state(false);
 
-	async function parse() {
+	let mediaRecorder: MediaRecorder | null = null;
+	let chunks: BlobPart[] = [];
+
+	async function startRecording() {
 		error = '';
 		saved = false;
-		if (!text.trim()) return;
-		parsing = true;
+		draft = null;
 		try {
+			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			chunks = [];
+			mediaRecorder = new MediaRecorder(stream);
+			mediaRecorder.ondataavailable = (e) => {
+				if (e.data.size > 0) chunks.push(e.data);
+			};
+			mediaRecorder.onstop = () => {
+				stream.getTracks().forEach((t) => t.stop());
+				const blob = new Blob(chunks, { type: 'audio/webm' });
+				processRecording(blob);
+			};
+			mediaRecorder.start();
+			recordingState = 'recording';
+		} catch {
+			error = 'Could not access the microphone. Check browser permissions.';
+		}
+	}
+
+	function stopRecording() {
+		mediaRecorder?.stop();
+	}
+
+	async function processRecording(blob: Blob) {
+		recordingState = 'transcribing';
+		try {
+			const text = await transcribeAudio(blob);
+			recordingState = 'parsing';
 			const result = await extractJobFields(text);
 			draft = {
 				company: result.company ?? '',
@@ -28,15 +58,9 @@
 				status: result.status
 			};
 		} catch {
-			error = 'Could not parse that. Try again or fill the form manually below.';
-			draft = {
-				company: '',
-				role: '',
-				date_applied: new Date().toISOString().slice(0, 10),
-				status: 'applied'
-			};
+			error = 'Could not process the recording. Try again.';
 		} finally {
-			parsing = false;
+			recordingState = 'idle';
 		}
 	}
 
@@ -47,7 +71,6 @@
 		try {
 			await createJob(draft);
 			saved = true;
-			text = '';
 			draft = null;
 		} catch {
 			error = 'Could not save. Is the backend running on localhost:8000?';
@@ -60,21 +83,25 @@
 <main class="mx-auto max-w-lg p-6">
 	<h1 class="text-2xl font-semibold">Log a job application</h1>
 	<p class="mt-1 text-sm text-gray-500">
-		Voice recording isn't wired up yet -- type the sentence you'd say out loud instead.
+		Say something like "I applied for a Backend Engineer role at Stripe today."
 	</p>
 
-	<textarea
-		bind:value={text}
-		placeholder="I applied for a Backend Engineer role at Stripe today"
-		class="mt-4 w-full rounded border border-gray-300 p-3"
-		rows="3"></textarea>
-
 	<button
-		onclick={parse}
-		disabled={parsing || !text.trim()}
-		class="mt-3 rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+		onclick={recordingState === 'recording' ? stopRecording : startRecording}
+		disabled={recordingState === 'transcribing' || recordingState === 'parsing'}
+		class="mt-4 rounded px-4 py-2 text-white disabled:opacity-50"
+		class:bg-red-600={recordingState === 'recording'}
+		class:bg-blue-600={recordingState !== 'recording'}
 	>
-		{parsing ? 'Parsing...' : 'Parse'}
+		{#if recordingState === 'recording'}
+			Stop recording
+		{:else if recordingState === 'transcribing'}
+			Transcribing...
+		{:else if recordingState === 'parsing'}
+			Parsing...
+		{:else}
+			Record
+		{/if}
 	</button>
 
 	{#if error}
