@@ -1,12 +1,13 @@
 from datetime import date
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, File, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 import store as job_store
 from db import supabase
 from extraction import extract_job_fields
 from models import ExtractRequest, ExtractResponse, Job, JobCreate
+from transcription import transcribe_audio
 
 app = FastAPI()
 
@@ -32,6 +33,13 @@ def db_health():
         return {"status": "ok", "job_count": resp.count}
     except Exception as e:
         return {"status": "error", "detail": str(e)}
+
+
+@app.post("/transcribe")
+async def transcribe(file: UploadFile = File(...)):
+    audio_bytes = await file.read()
+    text = transcribe_audio(audio_bytes, file.filename or "audio.webm")
+    return {"text": text}
 
 
 @app.post("/extract", response_model=ExtractResponse)
